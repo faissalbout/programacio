@@ -1,0 +1,485 @@
+<!doctype html>
+<title>The Forest of Lyrica</title>
+<link rel="stylesheet" href="Lyrica.css">
+
+<div id="stage">
+  <h1>The Forest of Lyrica</h1>
+  <img src="" width="300" height="267">
+  <p id="output"></p>
+  <input id="input" type="text" placeholder="Posa help si no saps que fer."> 
+  <button>enter</button>
+  <p id="puntuacio_visites_estatjugador"></p>
+  <img id="mapa" src="../images/mapa.png">
+</div>
+
+<script>
+var map = [];
+map[0] = "Una antiga torre de pedra.";
+map[1] = "Un pou profund.";
+map[2] = "Una estàtua en ruïnes d'un antic rei."; 
+map[3] = "Una clariana assolellada.";
+map[4] = "Un arbre mil·lenari amb fulles platejades.";
+map[5] = "Un camí estret.";
+map[6] = "Un camp de bolets brillants."; 
+map[7] = "Un panta magic.";
+map[8] = "La riba d'un riu.";
+map[9] = "Un banc de fusta solitari.";
+map[10] = "Una caseta aïllada. S'hi sent una música suau des de l'interior.";
+map[11] = "Un portal inmens, sembla estar bloquejat.";
+map[12] = "Un camp de flors.";
+map[13] = "Una cabana amb un mag dins.";
+map[14] = "Un portal inmens, sembla estar bloquejat.";
+map[15] = "Un drac adormit.";
+
+var images = [];
+images[0] = "keep.png";
+images[1] = "well.png";
+images[2] = "estatua.png";
+images[3] = "glade.png";
+images[4] = "arbre.png";
+images[5] = "path.png";
+images[6] = "bolets.png";
+images[7] = "panta.png";
+images[8] = "river.png";
+images[9] = "bench.png";
+images[10] = "cottage.png";
+images[11] = "portal.png";
+images[12] = "flors.png";
+images[13] = "cabana.png";
+images[14] = "portal.png";
+images[15] = "dragon.png";
+
+var blockedPathMessages = [];
+blockedPathMessages[0] = "La porta de la torre està segellada amb màgia.";
+blockedPathMessages[1] = "No gosaries saltar a dins del pou.";
+blockedPathMessages[2] = "Les restes de l'estàtua barren el pas.";
+blockedPathMessages[3] = "Una paret d'espines amagada t'impedeix avançar.";
+blockedPathMessages[4] = "Les arrels de l'arbre mil·lenari formen un mur infranquejable.";
+blockedPathMessages[5] = "";
+blockedPathMessages[6] = "";
+blockedPathMessages[7] = "L'aigua del pantà t'atrapa els peus.";
+blockedPathMessages[8] = "El corrent del riu és massa fort per creuar-lo.";
+blockedPathMessages[9] = "";
+blockedPathMessages[10] = "";
+blockedPathMessages[11] = "Una força evita que passis per alla.";
+blockedPathMessages[12] = "Les flors tenen espines verinoses si vas més enllà.";
+blockedPathMessages[13] = "La cabana sembla a punt d'ensorrar-se, millor no passar per darrere.";
+blockedPathMessages[14] = "Alguna cosa et tiba de tu.";
+blockedPathMessages[15] = "El drac et deboraria si vas cap alla.";
+
+//items
+var items = ["pedra", "pocio"];
+var itemLocations = [8, 12];
+var itemsIknow = ["flauta", "pedra", "espasa", "pocio", "clau"];
+var item = "";
+
+//The items the player are carrying
+var backpack = [];
+
+//GPS Jugador
+var mapLocation = 6;
+
+//Initialize the player's input
+var playersInput = "";
+
+//Initialize the game message
+var gameMessage = "";
+
+//Estat dels portals 11 i 14
+var portalObert = false;
+
+//Sistema de puntuació
+var puntuacio = 0;
+
+//Estat del drac
+var visitesDrac = 0;
+var dracMort = false;
+
+//Estat del jugador
+var jugadorMort = false;
+
+//Actions the game understands
+var actionsIKnow = ["north", "east", "south", "west", "take", "use", "drop", "help"];
+var action ="";
+
+//The interface fields
+var output = document.querySelector("#output");
+var input = document.querySelector("#input");
+var button = document.querySelector("button");
+var image = document.querySelector("img");
+
+button.style.cursor = "pointer";
+button.addEventListener("click", clickHandler, false);
+input.addEventListener("keydown", clickHandlerEnter, false);
+
+input.focus();
+
+//Display the player's location
+output.innerHTML = map[mapLocation];
+
+render();
+
+function clickHandlerEnter()
+{
+  if (event.key === "Enter") {
+    playGame();
+    input.value = "";
+  }
+}
+
+function clickHandler()
+{
+    playGame();
+}
+
+function playGame()
+{
+  //Get the player's input and convert to lowercase
+  playersInput = input.value;
+  playersInput = playersInput.toLowerCase();
+
+  //Reset the variables 
+  gameMessage = "";
+  action = "";
+  item = "";
+  //Cal posar ITEM = "" també ?????
+  //Figure out the player's action
+  for(i=0; i < actionsIKnow.length; i++)
+  {
+    if(playersInput.indexOf(actionsIKnow[i]) !== -1)
+    {
+        action = actionsIKnow[i];
+        break;
+    }
+  }
+
+  for(i=0; i <itemsIknow.length; i++)
+  {
+    if(playersInput.indexOf(itemsIknow[i]) !== -1)
+    {
+        item = itemsIknow[i];
+        break;
+    }
+  }
+
+  switch(action)
+  {
+    case "north":
+      if (mapLocation >= 4)
+      {
+          mapLocation -= 4;
+      }
+      else
+      {
+        gameMessage = blockedPathMessages[mapLocation];
+      }
+      break;
+    case "east":
+      if (mapLocation % 4 != 3)
+      {
+        if (mapLocation === 14 && portalObert === false)
+        {
+          gameMessage = "El portal màgic et bloqueja el pas. Necessites alguna manera d'obrir el portal.";
+        }
+        else
+        {
+          mapLocation += 1;
+        }
+      }
+      else
+      {
+        gameMessage = blockedPathMessages[mapLocation];
+      }
+      break;
+    case "west":
+      if (mapLocation % 4 != 0)
+      {
+        mapLocation -= 1; //mapLocation = mapLocation - 1;
+      }
+      else
+      {
+        gameMessage = blockedPathMessages[mapLocation];
+      }
+      break;
+
+    case "south":
+      if (mapLocation < 12)
+      {
+        if (mapLocation === 11 && portalObert === false){
+          gameMessage = "El portal màgic et bloqueja el pas. Necessites alguna manera d'obrir el portal.";
+        }
+        else
+        {
+          mapLocation += 4;
+        }
+      }
+      else
+      {
+        gameMessage = blockedPathMessages[mapLocation];
+      }
+      break;
+
+    case "take":
+      takeItem();
+      break;
+
+    case "drop":
+      dropItem();
+      break;
+    
+    case "use":
+      useItem();
+      break;
+
+    case "help":
+        if (mapLocation === 10) {
+          gameMessage = "Necessito un instrument que faci música bonica... Et faré un regal per això...";
+        } 
+        else if (mapLocation === 1) {
+          gameMessage = "Llança'm alguna cosa i obtindràs un objecte preciós";
+        } 
+        else if (mapLocation === 15) {
+          gameMessage = "Necessitaràs alguna cosa bona per superar aquest drac";
+        } 
+        else if (mapLocation === 13) { 
+          gameMessage = "El mag està desesperat per alguna cosa, prova donar-li algo interessant per ell";
+        } 
+        else if (mapLocation === 11 || mapLocation === 14) {
+          gameMessage = "Busca alguna manera d'obrir la porta...";
+        }
+        else {
+          gameMessage = "Possibles accions: north, east, south, west, take, use, drop, help";
+        }
+      break;
+
+    default:
+      gameMessage = "No entenc el que em dius.";
+  }
+ 
+  //Comprovar els cops que s'ha anat al drac i efectuar accions.
+  comprovarDrac();
+
+  //Render the game
+  render();
+}
+
+function takeItem(){
+  var itemIndexNumber = items.indexOf(item);
+
+  if (itemIndexNumber !== -1 && itemLocations[itemIndexNumber] === mapLocation)
+  {
+      backpack.push(item);
+      //Remove the item from the game world
+      items.splice(itemIndexNumber, 1);
+      itemLocations.splice(itemIndexNumber,1);
+
+      puntuacio += 10;
+
+      //Display in the console for testing
+      console.log("world Items : " + items);
+      console.log("backpack items : " + backpack);
+  }else
+  {
+      gameMessage = "No pots fer aixo.";
+  }
+}
+
+function dropItem(){
+  var backpackIndexNumber = backpack.indexOf(item);
+
+  if(backpack.length !== 0)
+  {
+    if(backpackIndexNumber !== -1) {
+      items.push(backpack[backpackIndexNumber]);
+      itemLocations.push(mapLocation);
+
+      backpack.splice(backpackIndexNumber, 1);
+
+      //Only for testing purposes
+      console.log("world Items : " + items);
+      console.log("backpack items : " + backpack);
+    }
+    else
+    {
+        gameMessage = "No pots fer aixo.";
+    }
+  }
+  else{
+    gameMessage = ("No estas portant res.");
+  }
+}
+
+function useItem(){
+  var backpackIndexNumber = backpack.indexOf(item);
+
+  if(backpackIndexNumber === -1)
+  {
+    gameMessage = " No ho estas portant.";
+  }
+  else {
+    switch(item)
+    {
+      case "flauta":
+      if (mapLocation === 10)
+      {
+      gameMessage = "Sona una bonica musica a traves de la flauta";
+      gameMessage += " Un vell savi surt ";
+      gameMessage += "i et dona una espasa";
+
+      //TODO : Add the sword to the world
+      items.push("espasa");
+      itemLocations.push(mapLocation);
+
+      puntuacio += 300;
+      }
+      else{
+        gameMessage = "Intentes tocar la flauta";
+        gameMessage += "pero no fa cap soroll aqui.";
+      }
+      break;
+
+      case "pedra":
+        if(mapLocation === 1)
+        {
+          gameMessage = "Deixes caure la pedra al pou.";
+          gameMessage += "Ha aparegut una flauta magica!";
+          
+          //Remove the stone from the player's backpack
+          backpack.splice(backpackIndexNumber, 1);
+
+          //TODO: Add the flute to the world
+          items.push("flauta");
+          itemLocations.push(mapLocation);
+
+          puntuacio += 20;
+        }
+        else
+        {
+           gameMessage = "Remenes la pedra que tens a la butxaca.";
+        }
+      break;
+
+      case "espasa":
+        if(mapLocation === 15)
+        {
+          gameMessage = "Blandeixes l'espasa i mates el drac! ";
+          gameMessage += "Has salvat el Forest of Lyrica";
+          dracMort = true;
+
+          //TODO Block player's controls
+          actionsIKnow = [];
+          input.disabled = true;
+          button.disabled = true;
+
+          puntuacio += 2000;
+        }
+        else
+        {
+           gameMessage = "Blandeixes l'espasa sense raó.";
+        }
+      break;
+
+      case "pocio":
+        if(mapLocation === 13)
+        {
+          gameMessage = "Li dones la pocio al mag.";
+          gameMessage += "-Moltes gràcies, relament ho necessitava! Te aquesta clau, la necessitaras.";
+          
+          backpack.splice(backpackIndexNumber, 3);
+
+          items.push("clau");
+          itemLocations.push(mapLocation);
+
+          puntuacio += 100;
+        }
+        else
+        {
+          gameMessage = "No voldras que passi algo estrany si fas us d'aquesta pocio no?";
+        }
+      break;
+      
+      case "clau":
+        if(mapLocation === 11 || mapLocation === 14)
+        {
+          gameMessage = "Introdueixes la clau... El portal s'obre amb un gran esclat de llum! Ja pots passar.";
+          portalObert = true;
+
+          puntuacio += 200;
+        }
+        else
+        {
+          gameMessage = "Remenes la clau, però aquí no hi ha cap pany on posar-la.";
+        }
+      break;
+    }
+  }
+}
+
+function comprovarDrac() 
+{
+  if (mapLocation === 15) 
+  {
+      if (dracMort === false) 
+      {
+          visitesDrac += 1;
+          if (visitesDrac === 1) 
+          {
+              gameMessage = "El drac es desperta! Et mira amb fúria. Millor que fugis o tinguis alguna cosa per defensar-te si tornes.";
+              mapa.src = "../images/mapanou.png";
+          } 
+          else if (visitesDrac >= 2) 
+          {
+            if (backpack.includes("espasa"))
+            {
+              gameMessage = "Tens l'espasa!!! Aprofita a matar el drac!!!";
+            }
+          }
+          else
+          {
+            gameMessage = "El drac t'ataca escupint foc a traves de la seva boca, HAS MORT.";
+            // Bloquegem el joc
+            actionsIKnow = [];
+            input.disabled = true;
+            button.disabled = true;
+            jugadorMort = true;
+          }
+      }
+      else 
+      {
+          //No hi ha manera de que passi a menys que es manipuli el codi.
+          gameMessage = "Veus el cos sense vida del drac. El bosc està en pau.";
+      }
+  }
+}
+
+function estatjugador()
+{
+  if (jugadorMort === false)
+  {
+    return "<br>El jugador esta viu de moment.";
+  }
+  else
+  {
+    return "<br>El jugador esta mort.";
+  }
+}
+
+function render()
+{
+  output.innerHTML = map[mapLocation];
+  image.src = "../images/" + images[mapLocation];
+
+  for (var i=0; i < itemLocations.length; i++)
+  {
+    if (mapLocation === itemLocations[i])
+    {
+      output.innerHTML += "<br>Veus un/a <strong>" + items[i] + "</strong> aquí.";
+    }
+  }
+
+  output.innerHTML += "<br><em>" + gameMessage + "</em>";
+
+//Puntuació, visites al drac i estat del jugador
+  puntuacio_visites_estatjugador.innerHTML = "<strong>Puntuació actual: " + puntuacio + "</strong><br><strong>Visites al Drac: " + visitesDrac + "</strong><br>" + estatjugador();
+}
+</script>
